@@ -54,6 +54,13 @@ def _logNormalPdfGrid(x: float, mu: Array, sigma: Array) -> Array:
     z = (x - mu) / sigma
     return -0.5 * z * z - np.log(sigma) - 0.5 * np.log(2.0 * np.pi)
 
+def _clampProb(p: np.ndarray | float, eps: float = 0.0):
+    """
+    Clamp probabilities into [0,1]. If eps>0, clamp into [eps, 1-eps].
+    eps=0 is usually fine (binom supports p=0,1).
+    """
+    return np.clip(np.asarray(p, dtype=float), eps, 1.0 - eps)
+
 
 def _precomputeMeanFitnessGrids(n: int, params: InteractionParams) -> Tuple[Array, Array, Array]:
     """
@@ -126,10 +133,11 @@ def logLikeTimeShiftDatasetFast(
 
     # ---- deterministic allele freqs at needed times ----
     sampleTimes = t0 + shifts
-    pHShiftTrue = np.asarray(traj.pHAt(sampleTimes), dtype=float)  # (m,)
-    pPShiftTrue = np.asarray(traj.pPAt(sampleTimes), dtype=float)  # (m,)
-    pH0True = float(traj.pHAt(np.array([t0], dtype=float))[0])
-    pP0True = float(traj.pPAt(np.array([t0], dtype=float))[0])
+    pHShiftTrue = _clampProb(traj.pHAt(sampleTimes), eps=0.0)
+    pPShiftTrue = _clampProb(traj.pPAt(sampleTimes), eps=0.0)
+
+    pH0True = float(_clampProb(traj.pHAt(np.array([t0], dtype=float))[0], eps=0.0))
+    pP0True = float(_clampProb(traj.pPAt(np.array([t0], dtype=float))[0], eps=0.0))
 
     # ---- latent grid + mean fitness grids (computed ONCE) ----
     pGrid, muHGrid, muPGrid = _precomputeMeanFitnessGrids(n=n, params=params)
